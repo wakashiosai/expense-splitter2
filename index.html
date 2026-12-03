@@ -233,7 +233,6 @@
 </head>
 <body>
 
-<!-- 入室ロック（ルームID＋合言葉パスワード認証）モーダル -->
 <div class="modal-backdrop open" id="authModal">
   <div class="modal-box">
     <h3>🔒 精算ルームへの入室</h3>
@@ -266,7 +265,6 @@
     </div>
   </header>
 
-  <!-- 1. 精算対象月・メンバー設定 -->
   <div class="card">
     <h2>
       <span>1. 精算対象月・メンバー設定（2人固定）</span>
@@ -306,7 +304,6 @@
     </div>
   </div>
 
-  <!-- 2. 立替精算 -->
   <div class="card">
     <h2>
       <span>2. 立替精算明細</span>
@@ -333,7 +330,6 @@
     </div>
   </div>
 
-  <!-- 3. 最終精算結果 -->
   <div class="card" style="border: 2px solid var(--primary-light);">
     <h2><span>3. 最終精算結果（<span id="resTitleMonth">-</span>）</span></h2>
     <div class="summary-box" style="margin-top:0; margin-bottom:14px;">
@@ -362,7 +358,6 @@
   </div>
 </div>
 
-<!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
@@ -387,7 +382,6 @@ let currentRoomId = '';
 let isApplyingRemote = false;
 let saveTimer = null;
 
-// 2人固定メンバー
 let members = [
   { id: 1, name: '自分' },
   { id: 2, name: '彼女' }
@@ -539,10 +533,12 @@ function logoutRoom() {
 
 function copyInviteUrl() {
   const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentRoomId)}`;
-  const msg = `立替精算ルームに招待されました！
-URL: ${url}
-ルームID: ${currentRoomId}
-※合言葉は別途お伝えしたものを使ってください。`;
+  const msg = [
+    '立替精算ルームに招待されました！',
+    `URL: ${url}`,
+    `ルームID: ${currentRoomId}`,
+    '※合言葉は別途お伝えしたものを使ってください。'
+  ].join('\n');
   navigator.clipboard.writeText(msg).then(() => {
     alert('招待URLとルームIDをコピーしました！LINE等に貼り付けて共有してください。');
   });
@@ -738,7 +734,6 @@ function calculate() {
     return sign * rounded;
   };
 
-  // 2人固定のため、メンバー1の差引額を基準にして端数処理後の金額を一致させる
   const rawNet1 = (burden[1] || 0) - (advancePaid[1] || 0);
   const finalNet1 = applyRound(rawNet1, roundUnit, roundMethod);
   const finalNet2 = -finalNet1;
@@ -803,10 +798,9 @@ function copyMemberResult(memberId) {
   if (!r) return;
   const ymJp = formatYearMonthJp(document.getElementById('targetMonth').value);
   const dVal = r.advDisp > 0 ? -r.advDisp : 0;
-  const text = `【${ymJp}】差引精算額　${r.finalNet.toLocaleString()}円(内訳：費用負担額　${r.bDisp.toLocaleString()}円、立替控除額　${dVal.toLocaleString()}円)`;
+  const text = `【${ymJp}】差引精算額 ${r.finalNet.toLocaleString()}円(内訳：費用負担額 ${r.bDisp.toLocaleString()}円、立替控除額 ${dVal.toLocaleString()}円)`;
   navigator.clipboard.writeText(text).then(() => {
-    alert(`${r.name} の精算明細をコピーしました！
-${text}`);
+    alert(`${r.name} の精算明細をコピーしました！\n${text}`);
   });
 }
 
@@ -819,7 +813,7 @@ function copyResultText() {
   lines.push(`【🧾 立替費用精算（${ymJp}）】`);
   lines.push(`立替費用合計：${totalText} 円`);
   lines.push(bannerText);
-  lines.push(`--------------------`);
+  lines.push('--------------------');
 
   members.forEach(m => {
     const r = window.latestMemberResults && window.latestMemberResults[m.id];
@@ -827,7 +821,7 @@ function copyResultText() {
     let act = '';
     if (r.finalNet > 0) act = `${r.otherName}へ ${r.finalNet.toLocaleString()}円 支払`;
     else if (r.finalNet < 0) act = `${r.otherName}から ${Math.abs(r.finalNet).toLocaleString()}円 受取`;
-    else act = `精算なし（0円）`;
+    else act = '精算なし（0円）';
 
     const dVal = r.advDisp > 0 ? -r.advDisp : 0;
     lines.push(`■ ${r.name}：${r.finalNet.toLocaleString()} 円（${act}）`);
@@ -835,9 +829,8 @@ function copyResultText() {
   });
 
   if (expenseRows.length > 0) {
-    lines.push(`--------------------`);
-    lines.push(`【立替明細】`);
-    // 日付順に並べて出力
+    lines.push('--------------------');
+    lines.push('【立替明細】');
     const sorted = [...expenseRows].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     sorted.forEach(r => {
       const payer = members.find(m => m.id === r.payerId)?.name || '';
@@ -846,8 +839,7 @@ function copyResultText() {
     });
   }
 
-  navigator.clipboard.writeText(lines.join('
-')).then(() => {
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
     alert('精算明細をクリップボードにコピーしました！LINE等に貼り付けて使えます。');
   });
 }
