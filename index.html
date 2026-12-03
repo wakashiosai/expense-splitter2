@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>立替費用精算システム（リアルタイム共有版）</title>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-light: #3b82f6;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --accent: #0f766e;
+    --danger: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 16px;
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: var(--primary);
+    color: #fff;
+    padding: 16px 20px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sync-badge {
+    font-size: 0.78rem;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.18);
+    font-weight: 600;
+  }
+  .sync-badge.ok { background: #10b981; color: #fff; }
+  .sync-badge.err { background: #ef4444; color: #fff; }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.88; }
+  .btn-sample { background: #f59e0b; color: #fff; }
+  .btn-reset { background: #475569; color: #fff; }
+  .btn-add { background: var(--primary-light); color: #fff; }
+  .btn-sub { background: #e0e7ff; color: #1e3a8a; padding: 5px 10px; font-size: 0.82rem; }
+  .btn-del { background: #fee2e2; color: var(--danger); padding: 4px 8px; font-size: 0.8rem; }
+  .btn-data { background: #6366f1; color: #fff; }
+  .btn-copy { background: var(--accent); color: #fff; width: 100%; padding: 12px; font-size: 1rem; margin-top: 12px; }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.75);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: 12px;
+    max-width: 440px;
+    width: 100%;
+    padding: 24px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.28);
+  }
+  .modal-box h3 {
+    margin: 0 0 10px 0;
+    color: var(--primary);
+    font-size: 1.12rem;
+  }
+  .modal-box input {
+    margin-bottom: 12px;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card h2 {
+    margin: 0 0 14px 0;
+    font-size: 1.08rem;
+    color: var(--primary);
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  input[type="text"], input[type="password"], input[type="number"], input[type="month"], input[type="date"], select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.92rem;
+    font-family: inherit;
+  }
+  input[type="number"] { text-align: right; }
+
+  .top-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  th, td {
+    border-bottom: 1px solid #e2e8f0;
+    padding: 8px 6px;
+    text-align: left;
+    vertical-align: middle;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+
+  .member-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .member-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-weight: normal;
+    color: var(--text);
+    background: #f1f5f9;
+    padding: 3px 8px;
+    border-radius: 4px;
+    margin: 0;
+    cursor: pointer;
+    font-size: 0.82rem;
+  }
+
+  .summary-box {
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    font-size: 0.92rem;
+  }
+  .summary-box strong { color: var(--primary); font-size: 1.05rem; }
+
+  .settlement-banner {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  .plus { color: #15803d; font-weight: 700; }
+  .minus { color: #dc2626; font-weight: 700; }
+  .note { font-size: 0.8rem; color: var(--text-muted); margin-top: 6px; }
+  .err-msg { color: var(--danger); font-size: 0.85rem; font-weight: 600; margin: 6px 0; }
+</style>
+</head>
+<body>
+
+<!-- 入室ロック（ルームID＋合言葉パスワード認証）モーダル -->
+<div class="modal-backdrop open" id="authModal">
+  <div class="modal-box">
+    <h3>🔒 精算ルームへの入室</h3>
+    <p class="note" style="margin:0 0 12px 0;">
+      URLを知っている2人専用の共有ルームです。<br>
+      共有された<strong>「ルームID」</strong>と<strong>「合言葉（パスワード）」</strong>を入力してください（新規作成時は任意のIDと合言葉を決めて入室すると自動でルームが作られます）。
+    </p>
+    <label>ルームID（英数字・ハイフン推奨）</label>
+    <input type="text" id="inputRoomId" placeholder="例：pair-expense">
+    <label>合言葉（パスワード）</label>
+    <input type="password" id="inputRoomPass" placeholder="合言葉を入力">
+    <div id="authError" class="err-msg" style="display:none;"></div>
+    <div class="modal-actions">
+      <button class="btn-add" style="width:100%; padding:10px;" onclick="enterRoom()">入室して同期開始</button>
+    </div>
+  </div>
+</div>
+
+<div class="container" id="appContainer" style="display:none;">
+  <header>
+    <h1>
+      <span>🧾 立替費用精算システム</span>
+      <span class="sync-badge" id="syncStatusBadge">接続待機中</span>
+    </h1>
+    <div class="header-actions">
+      <button class="btn-data" onclick="copyInviteUrl()">🔗 招待URLコピー</button>
+      <button class="btn-sample" onclick="loadSample()">サンプル読込</button>
+      <button class="btn-reset" onclick="resetAll()">明細クリア</button>
+      <button class="btn-reset" onclick="logoutRoom()">退出</button>
+    </div>
+  </header>
+
+  <!-- 1. 精算対象月・メンバー設定 -->
+  <div class="card">
+    <h2>
+      <span>1. 精算対象月・メンバー設定（2人固定）</span>
+    </h2>
+    <div class="top-settings-grid">
+      <div>
+        <label>精算対象年月（何年何月分）</label>
+        <input type="month" id="targetMonth" onchange="onTargetMonthChange()">
+      </div>
+      <div>
+        <label>端数処理（単位・方法）</label>
+        <div style="display:flex; gap:6px;">
+          <select id="roundingUnit" onchange="onLocalChange()">
+            <option value="1">1円単位</option>
+            <option value="10">10円単位</option>
+            <option value="100" selected>100円単位</option>
+          </select>
+          <select id="roundingMethod" onchange="onLocalChange()">
+            <option value="floor">切り捨て</option>
+            <option value="ceil" selected>切り上げ</option>
+            <option value="round">四捨五入</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:60px;">No</th>
+            <th>名前（表示名）</th>
+          </tr>
+        </thead>
+        <tbody id="memberTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2. 立替精算 -->
+  <div class="card">
+    <h2>
+      <span>2. 立替精算明細</span>
+      <button class="btn-add" onclick="addExpenseRow()">＋ 項目追加</button>
+    </h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:145px;">日付</th>
+            <th>項目名</th>
+            <th style="width:130px;">金額 (円)</th>
+            <th style="width:140px;">支払った人</th>
+            <th style="width:180px;">負担対象</th>
+            <th style="width:60px;">削除</th>
+          </tr>
+        </thead>
+        <tbody id="expenseTableBody"></tbody>
+      </table>
+    </div>
+    <p class="note">※ 負担対象の両方にチェックを入れると折半、片方のみにチェックを入れると「全額相手持ち（100%立替）」として計算されます。</p>
+    <div class="summary-box">
+      <div>立替費用合計: <strong id="expenseTotal">0</strong> 円</div>
+    </div>
+  </div>
+
+  <!-- 3. 最終精算結果 -->
+  <div class="card" style="border: 2px solid var(--primary-light);">
+    <h2><span>3. 最終精算結果（<span id="resTitleMonth">-</span>）</span></h2>
+    <div class="summary-box" style="margin-top:0; margin-bottom:14px;">
+      <div>対象月: <strong id="resSummaryMonth">-</strong></div>
+      <div>立替費用総合計: <strong id="resSummaryTotal" style="font-size:1.15rem;">0</strong> 円</div>
+    </div>
+
+    <div class="settlement-banner" id="settlementBanner">精算なし（0円）</div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>メンバー</th>
+            <th class="num">費用負担額</th>
+            <th class="num">立替控除額</th>
+            <th class="num">差引精算額（端数処理後）</th>
+            <th>精算内容</th>
+            <th style="width:110px;">個人明細</th>
+          </tr>
+        </thead>
+        <tbody id="resultTableBody"></tbody>
+      </table>
+    </div>
+    <button class="btn-copy" onclick="copyResultText()">📋 LINE・チャット共有用の精算明細をコピー</button>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+// =========================================================================
+// ★ ここにあなたの Firebase プロジェクト設定（firebaseConfig）を貼り付けてください
+// =========================================================================
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+// =========================================================================
+
+let db = null;
+let roomRef = null;
+let currentRoomId = '';
+let isApplyingRemote = false;
+let saveTimer = null;
+
+// 2人固定メンバー
+let members = [
+  { id: 1, name: '自分' },
+  { id: 2, name: '彼女' }
+];
+let expenseRows = [];
+
+function getDefaultYearMonth() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+function getDefaultDateForMonth(ym) {
+  const now = new Date();
+  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  if (ym === currentYm) {
+    return `${ym}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+  return ym ? `${ym}-01` : `${currentYm}-01`;
+}
+
+function formatYearMonthJp(ym) {
+  if (!ym || !ym.includes('-')) return '未設定';
+  const [y, m] = ym.split('-');
+  return `${y}年${parseInt(m, 10)}月分`;
+}
+
+function formatDateShort(dateStr) {
+  if (!dateStr || !dateStr.includes('-')) return '';
+  const parts = dateStr.split('-');
+  return `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}`;
+}
+
+function initFirebase() {
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY") {
+    return false;
+  }
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
+  db = firebase.database();
+  return true;
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('targetMonth').value = getDefaultYearMonth();
+  const params = new URLSearchParams(window.location.search);
+  const r = params.get('room');
+  if (r) {
+    document.getElementById('inputRoomId').value = r;
+  }
+});
+
+async function sha256(text) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(text);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function setSyncStatus(text, type) {
+  const el = document.getElementById('syncStatusBadge');
+  el.textContent = text;
+  el.className = 'sync-badge' + (type ? ' ' + type : '');
+}
+
+async function enterRoom() {
+  const errEl = document.getElementById('authError');
+  errEl.style.display = 'none';
+
+  const rawRoom = document.getElementById('inputRoomId').value.trim();
+  const rawPass = document.getElementById('inputRoomPass').value;
+
+  if (!rawRoom || !rawPass) {
+    errEl.textContent = 'ルームIDと合言葉の両方を入力してください。';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(rawRoom)) {
+    errEl.textContent = 'ルームIDは半角英数字・ハイフン・アンダースコアのみ使用できます。';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  if (!initFirebase()) {
+    errEl.textContent = 'HTML内の firebaseConfig が未設定です。Firebaseコンソールの設定値を貼り付けてください。';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  try {
+    const passHash = await sha256(rawRoom + ':' + rawPass);
+    const secureNodeKey = `${rawRoom}_${passHash}`;
+    roomRef = db.ref('rooms/' + secureNodeKey);
+
+    setSyncStatus('接続中...', '');
+    const snap = await roomRef.once('value');
+    const existingData = snap.val();
+
+    currentRoomId = rawRoom;
+
+    const newUrl = `${window.location.pathname}?room=${encodeURIComponent(rawRoom)}`;
+    window.history.replaceState({}, '', newUrl);
+
+    if (!existingData) {
+      document.getElementById('targetMonth').value = getDefaultYearMonth();
+      members = [
+        { id: 1, name: '自分' },
+        { id: 2, name: '彼女' }
+      ];
+      expenseRows = [];
+      await pushStateToFirebase();
+    } else {
+      applyRemoteState(existingData);
+    }
+
+    roomRef.on('value', (snapshot) => {
+      const val = snapshot.val();
+      if (val) {
+        applyRemoteState(val);
+        setSyncStatus(`🟢 リアルタイム同期中 (${currentRoomId})`, 'ok');
+      }
+    }, (error) => {
+      setSyncStatus('🔴 同期エラー', 'err');
+      console.error(error);
+    });
+
+    document.getElementById('authModal').classList.remove('open');
+    document.getElementById('appContainer').style.display = 'block';
+    setSyncStatus(`🟢 リアルタイム同期中 (${currentRoomId})`, 'ok');
+
+  } catch (e) {
+    errEl.textContent = '接続に失敗しました: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+function logoutRoom() {
+  if (roomRef) {
+    roomRef.off();
+    roomRef = null;
+  }
+  document.getElementById('appContainer').style.display = 'none';
+  document.getElementById('inputRoomPass').value = '';
+  document.getElementById('authModal').classList.add('open');
+}
+
+function copyInviteUrl() {
+  const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentRoomId)}`;
+  const msg = `立替精算ルームに招待されました！
+URL: ${url}
+ルームID: ${currentRoomId}
+※合言葉は別途お伝えしたものを使ってください。`;
+  navigator.clipboard.writeText(msg).then(() => {
+    alert('招待URLとルームIDをコピーしました！LINE等に貼り付けて共有してください。');
+  });
+}
+
+function normalizeTwoMembers(rawMembers) {
+  const m1 = Array.isArray(rawMembers) && rawMembers[0] ? rawMembers[0] : { id: 1, name: '自分' };
+  const m2 = Array.isArray(rawMembers) && rawMembers[1] ? rawMembers[1] : { id: 2, name: '彼女' };
+  return [
+    { id: 1, name: m1.name || '自分' },
+    { id: 2, name: m2.name || '彼女' }
+  ];
+}
+
+function applyRemoteState(data) {
+  isApplyingRemote = true;
+  try {
+    document.getElementById('targetMonth').value = data.targetMonth || getDefaultYearMonth();
+    if (data.roundingUnit) document.getElementById('roundingUnit').value = String(data.roundingUnit);
+    if (data.roundingMethod) document.getElementById('roundingMethod').value = String(data.roundingMethod);
+    members = normalizeTwoMembers(data.members);
+    expenseRows = Array.isArray(data.expenseRows) ? data.expenseRows : [];
+    renderAll();
+  } finally {
+    isApplyingRemote = false;
+  }
+}
+
+function onTargetMonthChange() {
+  calculate();
+  scheduleSave();
+}
+
+function onLocalChange() {
+  calculate();
+  scheduleSave();
+}
+
+function scheduleSave() {
+  if (isApplyingRemote || !roomRef) return;
+  setSyncStatus('🟡 保存中...', '');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    pushStateToFirebase();
+  }, 250);
+}
+
+async function pushStateToFirebase() {
+  if (!roomRef) return;
+  const payload = {
+    targetMonth: document.getElementById('targetMonth').value || getDefaultYearMonth(),
+    roundingUnit: document.getElementById('roundingUnit').value,
+    roundingMethod: document.getElementById('roundingMethod').value,
+    members: members,
+    expenseRows: expenseRows,
+    updatedAt: Date.now()
+  };
+  try {
+    await roomRef.set(payload);
+    setSyncStatus(`🟢 リアルタイム同期中 (${currentRoomId})`, 'ok');
+  } catch (err) {
+    setSyncStatus('🔴 保存エラー', 'err');
+    console.error(err);
+  }
+}
+
+function updateMemberName(id, val) {
+  const m = members.find(x => x.id === id);
+  if (m) m.name = val;
+  renderExpenses();
+  calculate();
+  scheduleSave();
+}
+
+function renderMembers() {
+  const tbody = document.getElementById('memberTableBody');
+  tbody.innerHTML = members.map((m, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td><input type="text" value="${escapeHtml(m.name)}" onchange="updateMemberName(${m.id}, this.value)"></td>
+    </tr>
+  `).join('');
+}
+
+function addExpenseRow() {
+  const ym = document.getElementById('targetMonth').value;
+  expenseRows.push({
+    id: Date.now(),
+    date: getDefaultDateForMonth(ym),
+    title: '',
+    amount: 0,
+    payerId: 1,
+    targetIds: [1, 2]
+  });
+  renderExpenses();
+  calculate();
+  scheduleSave();
+}
+
+function updateExpense(id, field, val) {
+  const r = expenseRows.find(x => x.id === id);
+  if (!r) return;
+  if (field === 'amount') r.amount = parseInt(val, 10) || 0;
+  else if (field === 'payerId') r.payerId = parseInt(val, 10);
+  else r[field] = val;
+  calculate();
+  scheduleSave();
+}
+
+function toggleExpenseTarget(rowId, memberId, checked) {
+  const r = expenseRows.find(x => x.id === rowId);
+  if (!r) return;
+  if (!Array.isArray(r.targetIds)) r.targetIds = [];
+  if (checked && !r.targetIds.includes(memberId)) r.targetIds.push(memberId);
+  if (!checked) r.targetIds = r.targetIds.filter(id => id !== memberId);
+  calculate();
+  scheduleSave();
+}
+
+function removeExpenseRow(id) {
+  expenseRows = expenseRows.filter(x => x.id !== id);
+  renderExpenses();
+  calculate();
+  scheduleSave();
+}
+
+function renderExpenses() {
+  const tbody = document.getElementById('expenseTableBody');
+  if (expenseRows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:14px;">立替項目はありません（「＋ 項目追加」を押してください）</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = expenseRows.map(r => {
+    const tIds = Array.isArray(r.targetIds) ? r.targetIds : [];
+    const payerOpts = members.map(m => `<option value="${m.id}" ${r.payerId === m.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
+    const checks = members.map(m => `
+      <label>
+        <input type="checkbox" ${tIds.includes(m.id) ? 'checked' : ''} onchange="toggleExpenseTarget(${r.id}, ${m.id}, this.checked)">
+        ${escapeHtml(m.name)}
+      </label>
+    `).join('');
+    return `
+      <tr>
+        <td><input type="date" value="${escapeHtml(r.date || '')}" onchange="updateExpense(${r.id}, 'date', this.value)"></td>
+        <td><input type="text" value="${escapeHtml(r.title)}" placeholder="例：夕食代、スーパー買い物" onchange="updateExpense(${r.id}, 'title', this.value)"></td>
+        <td><input type="number" value="${r.amount}" onchange="updateExpense(${r.id}, 'amount', this.value)"></td>
+        <td><select onchange="updateExpense(${r.id}, 'payerId', this.value)">${payerOpts}</select></td>
+        <td><div class="member-checks">${checks}</div></td>
+        <td><button class="btn-del" onclick="removeExpenseRow(${r.id})">削除</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function calculate() {
+  const ym = document.getElementById('targetMonth').value;
+  const ymJp = formatYearMonthJp(ym);
+  document.getElementById('resTitleMonth').textContent = ymJp;
+  document.getElementById('resSummaryMonth').textContent = ymJp;
+
+  let totalAmount = 0;
+  const burden = { 1: 0, 2: 0 };
+  const advancePaid = { 1: 0, 2: 0 };
+
+  expenseRows.forEach(r => {
+    totalAmount += r.amount;
+    if (advancePaid[r.payerId] !== undefined) {
+      advancePaid[r.payerId] += r.amount;
+    }
+    const tIds = Array.isArray(r.targetIds) ? r.targetIds : [];
+    if (tIds.length > 0) {
+      const per = r.amount / tIds.length;
+      tIds.forEach(tid => {
+        if (burden[tid] !== undefined) burden[tid] += per;
+      });
+    }
+  });
+
+  document.getElementById('expenseTotal').textContent = totalAmount.toLocaleString();
+  document.getElementById('resSummaryTotal').textContent = totalAmount.toLocaleString();
+
+  const roundUnit = parseInt(document.getElementById('roundingUnit').value, 10) || 1;
+  const roundMethod = document.getElementById('roundingMethod').value || 'ceil';
+
+  const applyRound = (val, unit, method) => {
+    if (unit <= 1) return Math.round(val);
+    const sign = val < 0 ? -1 : 1;
+    const absVal = Math.abs(val);
+    let rounded = absVal;
+    if (method === 'floor') rounded = Math.floor(absVal / unit) * unit;
+    else if (method === 'round') rounded = Math.round(absVal / unit) * unit;
+    else rounded = Math.ceil(absVal / unit) * unit;
+    return sign * rounded;
+  };
+
+  // 2人固定のため、メンバー1の差引額を基準にして端数処理後の金額を一致させる
+  const rawNet1 = (burden[1] || 0) - (advancePaid[1] || 0);
+  const finalNet1 = applyRound(rawNet1, roundUnit, roundMethod);
+  const finalNet2 = -finalNet1;
+
+  const nets = { 1: finalNet1, 2: finalNet2 };
+  const m1 = members[0];
+  const m2 = members[1];
+
+  const bannerEl = document.getElementById('settlementBanner');
+  if (finalNet1 > 0) {
+    bannerEl.textContent = `💸 精算結論：${m1.name} が ${m2.name} へ ${finalNet1.toLocaleString()} 円 支払う`;
+  } else if (finalNet1 < 0) {
+    bannerEl.textContent = `💸 精算結論：${m2.name} が ${m1.name} へ ${Math.abs(finalNet1).toLocaleString()} 円 支払う`;
+  } else {
+    bannerEl.textContent = `✅ 精算結論：精算なし（0円）`;
+  }
+
+  window.latestMemberResults = {};
+
+  const resBody = document.getElementById('resultTableBody');
+  resBody.innerHTML = members.map(m => {
+    const other = m.id === 1 ? m2 : m1;
+    const bCost = burden[m.id] || 0;
+    const adv = advancePaid[m.id] || 0;
+    const finalNet = nets[m.id];
+
+    const bDisp = Math.round(bCost);
+    const advDisp = Math.round(adv);
+
+    window.latestMemberResults[m.id] = {
+      name: m.name,
+      otherName: other.name,
+      finalNet: finalNet,
+      bDisp: bDisp,
+      advDisp: advDisp
+    };
+
+    let actionText = '';
+    if (finalNet > 0) {
+      actionText = `<span class="plus">${escapeHtml(other.name)}へ ${finalNet.toLocaleString()}円 支払</span>`;
+    } else if (finalNet < 0) {
+      actionText = `<span class="minus">${escapeHtml(other.name)}から ${Math.abs(finalNet).toLocaleString()}円 受取</span>`;
+    } else {
+      actionText = `<span>精算なし（0円）</span>`;
+    }
+
+    return `
+      <tr>
+        <td><strong>${escapeHtml(m.name)}</strong></td>
+        <td class="num">${bDisp.toLocaleString()} 円</td>
+        <td class="num" style="color:#dc2626;">-${advDisp.toLocaleString()} 円</td>
+        <td class="num"><strong style="font-size:1.05rem;">${finalNet.toLocaleString()} 円</strong></td>
+        <td>${actionText}</td>
+        <td><button class="btn-sub" onclick="copyMemberResult(${m.id})">📋 明細コピー</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function copyMemberResult(memberId) {
+  const r = window.latestMemberResults && window.latestMemberResults[memberId];
+  if (!r) return;
+  const ymJp = formatYearMonthJp(document.getElementById('targetMonth').value);
+  const dVal = r.advDisp > 0 ? -r.advDisp : 0;
+  const text = `【${ymJp}】差引精算額　${r.finalNet.toLocaleString()}円(内訳：費用負担額　${r.bDisp.toLocaleString()}円、立替控除額　${dVal.toLocaleString()}円)`;
+  navigator.clipboard.writeText(text).then(() => {
+    alert(`${r.name} の精算明細をコピーしました！
+${text}`);
+  });
+}
+
+function copyResultText() {
+  const ymJp = formatYearMonthJp(document.getElementById('targetMonth').value);
+  const totalText = document.getElementById('expenseTotal').textContent;
+  const bannerText = document.getElementById('settlementBanner').textContent.replace(/^💸\s*|^✅\s*/, '');
+
+  let lines = [];
+  lines.push(`【🧾 立替費用精算（${ymJp}）】`);
+  lines.push(`立替費用合計：${totalText} 円`);
+  lines.push(bannerText);
+  lines.push(`--------------------`);
+
+  members.forEach(m => {
+    const r = window.latestMemberResults && window.latestMemberResults[m.id];
+    if (!r) return;
+    let act = '';
+    if (r.finalNet > 0) act = `${r.otherName}へ ${r.finalNet.toLocaleString()}円 支払`;
+    else if (r.finalNet < 0) act = `${r.otherName}から ${Math.abs(r.finalNet).toLocaleString()}円 受取`;
+    else act = `精算なし（0円）`;
+
+    const dVal = r.advDisp > 0 ? -r.advDisp : 0;
+    lines.push(`■ ${r.name}：${r.finalNet.toLocaleString()} 円（${act}）`);
+    lines.push(`  内訳: 費用負担額 ${r.bDisp.toLocaleString()} 円 / 立替控除額 ${dVal.toLocaleString()} 円`);
+  });
+
+  if (expenseRows.length > 0) {
+    lines.push(`--------------------`);
+    lines.push(`【立替明細】`);
+    // 日付順に並べて出力
+    const sorted = [...expenseRows].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    sorted.forEach(r => {
+      const payer = members.find(m => m.id === r.payerId)?.name || '';
+      const dStr = r.date ? `${formatDateShort(r.date)} ` : '';
+      lines.push(`・${dStr}${r.title || '項目'}：${r.amount.toLocaleString()}円（支払：${payer}）`);
+    });
+  }
+
+  navigator.clipboard.writeText(lines.join('
+')).then(() => {
+    alert('精算明細をクリップボードにコピーしました！LINE等に貼り付けて使えます。');
+  });
+}
+
+function loadSample() {
+  const ym = document.getElementById('targetMonth').value || getDefaultYearMonth();
+  members = [
+    { id: 1, name: '自分' },
+    { id: 2, name: '彼女' }
+  ];
+  expenseRows = [
+    { id: 101, date: `${ym}-05`, title: '夕食代', amount: 6400, payerId: 1, targetIds: [1, 2] },
+    { id: 102, date: `${ym}-12`, title: 'スーパー買い物', amount: 3200, payerId: 2, targetIds: [1, 2] },
+    { id: 103, date: `${ym}-20`, title: 'チケット立替（相手分）', amount: 4500, payerId: 1, targetIds: [2] }
+  ];
+  renderAll();
+  scheduleSave();
+}
+
+function resetAll() {
+  if (!confirm('現在の月の立替明細をすべてクリアしますか？（共有相手の画面からも消去されます）')) return;
+  expenseRows = [];
+  renderAll();
+  scheduleSave();
+}
+
+function renderAll() {
+  renderMembers();
+  renderExpenses();
+  calculate();
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, s => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[s]));
+}
+</script>
+</body>
+</html>
